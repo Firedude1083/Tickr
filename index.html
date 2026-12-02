@@ -1,0 +1,1330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<title>Tickr — Market Desk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  :root {
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    color-scheme: dark;
+    --bg: #07090B;
+    --panel: #0E1215;
+    --panel-2: #12171B;
+    --ink: #E8F0EE;
+    --ink-2: #9AABA6;
+    --ink-3: #5F706B;
+    --line: #1C2428;
+    --pos: #2BFFC0;
+    --pos-bg: rgba(43,255,192,.10);
+    --neg: #FF4D7A;
+    --neg-bg: rgba(255,77,122,.10);
+    --warn: #FFC94D;
+    --warn-bg: rgba(255,201,77,.10);
+    --glow-pos: rgba(43,255,192,.30);
+    --glow-neg: rgba(255,77,122,.30);
+    --focus: #2BFFC0;
+    --f-head: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+    --f-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --bg: #F2F5F4;
+    --panel: #FFFFFF;
+    --panel-2: #EAEFED;
+    --ink: #0F1F1A;
+    --ink-2: #4A5B55;
+    --ink-3: #82918B;
+    --line: #D6DFDB;
+    --pos: #077A5B;
+    --pos-bg: #DFF4EC;
+    --neg: #C23358;
+    --neg-bg: #FBE3E9;
+    --warn: #956A0E;
+    --warn-bg: #FBEED2;
+    --glow-pos: rgba(0,0,0,0);
+    --glow-neg: rgba(0,0,0,0);
+    --focus: #077A5B;
+  }
+  html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background:
+      radial-gradient(ellipse 900px 480px at 12% -8%, rgba(43,255,192,.07), transparent 55%),
+      radial-gradient(ellipse 700px 480px at 100% 0%, rgba(255,77,122,.05), transparent 50%),
+      var(--bg);
+    background-attachment: fixed;
+    color: var(--ink);
+    font-family: var(--f-mono);
+    font-size: 13.5px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  :root[data-theme="light"] body { background: var(--bg); }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 18px 16px 56px; }
+  h1,h2,h3 { font-family: var(--f-head); letter-spacing: -.01em; margin: 0; }
+  button { font-family: inherit; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .pos { color: var(--pos); } .neg { color: var(--neg); } .mute { color: var(--ink-3); }
+
+  /* header */
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-bottom: 14px; }
+  .brand { display: flex; align-items: baseline; gap: 10px; }
+  .brand .mark { font-family: var(--f-head); font-size: 24px; font-weight: 700; letter-spacing: -.03em; text-shadow: 0 0 20px var(--glow-pos); }
+  .brand .sub { font-size: 11px; color: var(--ink-3); }
+  .top-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .pill { display: inline-flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 600; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--ink-2); }
+  .pill .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-3); }
+  .pill.live { color: var(--pos); border-color: var(--pos); box-shadow: 0 0 14px -4px var(--glow-pos); }
+  .pill.live .dot { background: var(--pos); animation: pulse 1.8s ease-in-out infinite; }
+  .pill.synced { color: var(--warn); border-color: var(--warn); }
+  .pill.synced .dot { background: var(--warn); }
+  @keyframes pulse { 50% { opacity: .35; } }
+  .ibtn { background: var(--panel); border: 1px solid var(--line); color: var(--ink-2); border-radius: 8px; padding: 6px 11px; font-size: 12px; cursor: pointer; }
+  .ibtn:hover { color: var(--ink); border-color: var(--ink-3); }
+  .ibtn[hidden] { display: none; }
+
+  /* feed banner */
+  .banner { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--warn); border-radius: 8px; padding: 12px 14px; margin-bottom: 16px; font-size: 12.5px; color: var(--ink-2); }
+  .banner[hidden] { display: none; }
+  .banner.ok { border-left-color: var(--pos); }
+  .banner .msg { max-width: 68ch; }
+  .banner .err { color: var(--neg); font-size: 11.5px; margin-top: 4px; }
+
+  /* tabs */
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 20px; overflow-x: auto; }
+  .tabs button { background: none; border: none; border-bottom: 2px solid transparent; margin-bottom: -1px; color: var(--ink-3); font-size: 13px; padding: 10px 14px 12px; cursor: pointer; white-space: nowrap; }
+  .tabs button:hover { color: var(--ink); }
+  .tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--pos); box-shadow: 0 1px 12px -3px var(--glow-pos); }
+  .view { display: none; } .view.on { display: block; }
+
+  /* generic blocks */
+  .head-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 4px 0 12px; }
+  h2.sec { font-size: 18px; font-weight: 600; }
+  .lede { color: var(--ink-2); font-size: 12px; max-width: 70ch; margin: 4px 0 0; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+  .scroll { overflow-x: auto; }
+
+  /* indices */
+  .idx-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-bottom: 26px; }
+  .idx { padding: 14px 16px 10px; }
+  .idx .nm { font-size: 11px; color: var(--ink-3); }
+  .idx .val { font-family: var(--f-head); font-size: 24px; font-weight: 600; margin-top: 2px; }
+  .idx .chg { font-size: 12px; }
+  .idx svg { display: block; width: 100%; height: 54px; margin-top: 8px; }
+
+  /* tables */
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th { text-align: left; font-weight: 500; font-size: 10.5px; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3); padding: 10px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { padding: 11px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; white-space: nowrap; }
+  tr:last-child td { border-bottom: none; }
+  th.n, td.n { text-align: right; }
+  .sym { font-family: var(--f-head); font-weight: 700; font-size: 14px; }
+  .nm2 { font-size: 11px; color: var(--ink-3); max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
+  .spark { color: var(--ink-2); display: block; }
+  td input { width: 92px; font: inherit; text-align: right; color: var(--ink); background: transparent; border: 1px solid transparent; border-radius: 4px; padding: 4px 6px; }
+  td input:hover { border-color: var(--line); }
+  td input:focus { background: var(--panel-2); border-color: var(--line); }
+  .xbtn { background: none; border: none; color: var(--ink-3); font-size: 15px; cursor: pointer; padding: 2px 6px; }
+  .xbtn:hover { color: var(--neg); }
+  .tag { font-size: 10px; padding: 2px 7px; border-radius: 999px; background: var(--panel-2); color: var(--ink-2); border: 1px solid var(--line); margin-left: 6px; }
+  .empty { padding: 26px 16px; text-align: center; color: var(--ink-3); font-size: 12.5px; }
+
+  /* forms */
+  .addbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; padding: 12px 14px; border-top: 1px solid var(--line); background: var(--panel-2); border-radius: 0 0 10px 10px; }
+  .addbar label { display: block; font-size: 10.5px; color: var(--ink-3); margin-bottom: 3px; }
+  .addbar input { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; width: 130px; }
+  .addbar input.tk { text-transform: uppercase; width: 100px; }
+  .btn { font: inherit; font-weight: 600; font-size: 12.5px; background: var(--ink); color: var(--bg); border: none; border-radius: 6px; padding: 8px 15px; cursor: pointer; }
+  .btn:hover { box-shadow: 0 0 16px -2px var(--glow-pos); }
+  .btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+  .formmsg { font-size: 11.5px; color: var(--neg); flex-basis: 100%; min-height: 0; }
+
+  /* stats */
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .stat { padding: 14px 16px; }
+  .stat .l { font-size: 10.5px; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3); }
+  .stat .v { font-family: var(--f-head); font-size: 22px; font-weight: 600; margin-top: 3px; }
+  .stat .s { font-size: 11px; color: var(--ink-3); }
+  .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin: 18px 0; }
+  .cbox { padding: 14px; }
+  .cbox .t { font-size: 11px; color: var(--ink-2); margin-bottom: 10px; }
+  .cwrap { position: relative; height: 220px; }
+
+  /* signals */
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { background: var(--panel); border: 1px solid var(--line); color: var(--ink-2); border-radius: 999px; padding: 5px 13px; font-size: 12px; cursor: pointer; }
+  .chip[aria-pressed="true"] { color: var(--ink); border-color: var(--pos); }
+  .sig-card { padding: 16px; margin-bottom: 14px; }
+  .sig-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .sig-head .sym { font-size: 18px; }
+  .badge { font-size: 11px; font-weight: 600; padding: 5px 12px; border-radius: 999px; white-space: nowrap; }
+  .badge.buy { background: var(--pos-bg); color: var(--pos); box-shadow: 0 0 14px -4px var(--glow-pos); }
+  .badge.sell { background: var(--neg-bg); color: var(--neg); box-shadow: 0 0 14px -4px var(--glow-neg); }
+  .badge.hold { background: var(--warn-bg); color: var(--warn); }
+  .badge.na { background: var(--panel-2); color: var(--ink-3); }
+  .reasons { margin: 12px 0 4px; padding-left: 18px; color: var(--ink-2); font-size: 12px; }
+  .reasons li { margin: 3px 0; }
+  .metrics { display: flex; flex-wrap: wrap; gap: 8px 26px; margin: 12px 0 14px; font-size: 11.5px; }
+  .metrics .l { color: var(--ink-3); } .metrics .v { font-weight: 600; }
+  .zones { font-size: 12px; color: var(--ink-2); background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; }
+  .sig-card .cwrap { height: 230px; }
+
+  .addbar select { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; }
+  .io { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .io .msg { font-size: 11.5px; color: var(--ink-2); }
+  .bt { margin: 4px 0 14px; }
+  .bt .l { font-size: 11px; color: var(--ink-2); margin-bottom: 6px; }
+  .bt table { font-size: 11.5px; }
+  .bt th, .bt td { padding: 7px 10px; }
+  .events { list-style: none; margin: 0; padding: 0; }
+  .events li { padding: 10px 14px; border-bottom: 1px solid var(--line); font-size: 12.5px; color: var(--ink-2); }
+  .events li:last-child { border-bottom: none; }
+  .events .when { color: var(--ink-3); font-size: 11px; margin-right: 10px; }
+  .xrow { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border-bottom: 1px solid var(--line); font-size: 12.5px; color: var(--ink-2); }
+  .xrow:last-child { border-bottom: none; }
+  .cbox.wide { grid-column: 1 / -1; }
+  .cbox.wide .cwrap { height: 260px; }
+  .cbox .note { font-size: 11px; color: var(--ink-3); margin-top: 8px; }
+  .idea { padding: 14px 16px; margin-bottom: 12px; }
+  .idea-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; margin-bottom: 6px; }
+  .idea-main { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .idea-note { margin: 8px 0; font-size: 13px; max-width: 70ch; }
+  .idea-actions { margin: 6px 0 4px; }
+  .replies { list-style: none; margin: 10px 0 8px; padding: 0 0 0 12px; border-left: 2px solid var(--line); font-size: 12.5px; color: var(--ink-2); }
+  .replies li { margin: 6px 0; }
+  .rform { display: flex; gap: 8px; margin-top: 8px; }
+  .rform input { flex: 1; min-width: 0; font: inherit; color: var(--ink); background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; }
+  .news-item { display: block; padding: 12px 14px; border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none; font-size: 13px; }
+  .news-item:last-child { border-bottom: none; }
+  .news-item:hover { background: var(--panel-2); }
+  .news-item .meta { color: var(--ink-3); font-size: 11px; margin-top: 3px; }
+  .news-item .sym { font-size: 12px; margin-right: 8px; }
+  .tabs .tag { background: var(--neg); color: #fff; border: none; margin-left: 6px; }
+  .xrow label { white-space: nowrap; }
+  footer { margin-top: 30px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 11px; color: var(--ink-3); max-width: 80ch; }
+  @media (prefers-reduced-motion: reduce) { .pill.live .dot { animation: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="brand"><span class="mark">Tickr</span><span class="sub">market desk</span></div>
+    <div class="top-right">
+      <span class="pill" id="mkt" title="US regular hours 9:30–16:00 ET. Market holidays aren’t tracked."><span class="dot"></span><span id="mkt-text">—</span></span>
+      <span class="pill" id="pill" aria-live="polite"><span class="dot"></span><span id="pill-text">NO FEED</span></span>
+      <button class="ibtn" id="refresh" hidden>Refresh now</button>
+      <button class="ibtn" id="theme" aria-label="Toggle light or dark theme">Theme</button>
+    </div>
+  </header>
+
+  <div class="banner" id="banner" hidden></div>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="market" aria-selected="true">Market &amp; Watchlist</button>
+    <button role="tab" data-tab="portfolio" aria-selected="false">My Portfolio</button>
+    <button role="tab" data-tab="signals" aria-selected="false">Signals</button>
+    <button role="tab" data-tab="ideas" aria-selected="false">Ideas<span class="tag" id="ideas-badge" hidden></span></button>
+    <button role="tab" data-tab="news" aria-selected="false">News</button>
+    <button role="tab" data-tab="alerts" aria-selected="false">Alerts</button>
+  </nav>
+
+  <!-- MARKET -->
+  <section class="view on" id="v-market">
+    <div class="head-row"><div><h2 class="sec">Markets</h2></div></div>
+    <div class="idx-grid" id="idx-grid"></div>
+
+    <div class="head-row">
+      <div><h2 class="sec">Stocks to watch</h2><p class="lede">Add any ticker. Each one gets a live price, a one-year trend, and a technical reading from the Signals tab.</p></div>
+    </div>
+    <div class="card">
+      <div class="scroll"><table>
+        <thead><tr><th>Symbol</th><th class="n">Price</th><th class="n">Day</th><th>1-year trend</th><th>Reading</th><th></th></tr></thead>
+        <tbody id="watch-body"></tbody>
+      </table></div>
+      <form class="addbar" id="watch-form" autocomplete="off">
+        <div><label for="w-tk">Add ticker</label><input class="tk" id="w-tk" maxlength="10" placeholder="e.g. AAPL"></div>
+        <button class="btn" type="submit">Add to watchlist</button>
+        <div class="formmsg" id="w-msg" aria-live="polite"></div>
+      </form>
+    </div>
+  </section>
+
+  <!-- PORTFOLIO -->
+  <section class="view" id="v-portfolio">
+    <div class="head-row"><div><h2 class="sec">My portfolio</h2><p class="lede">Prices update from the live feed. Enter your average cost per share to see gain or loss; leave it blank and that column stays empty rather than guessing.</p></div>
+      <div class="io"><button class="btn ghost" id="p-import-btn" type="button">Import CSV</button><button class="btn ghost" id="p-export" type="button">Export CSV</button><input id="p-import" type="file" accept=".csv,.txt,text/csv" hidden><span class="msg" id="io-msg" aria-live="polite"></span></div></div>
+    <div class="stats" id="p-stats"></div>
+    <div class="card">
+      <div class="scroll"><table>
+        <thead><tr><th>Symbol</th><th class="n">Shares</th><th class="n">Avg cost</th><th class="n">Price</th><th class="n">Day</th><th class="n">Value</th><th class="n">Gain / loss</th><th></th></tr></thead>
+        <tbody id="p-body"></tbody>
+      </table></div>
+      <form class="addbar" id="p-form" autocomplete="off">
+        <div><label for="p-tk">Ticker</label><input class="tk" id="p-tk" maxlength="10" placeholder="e.g. F"></div>
+        <div><label for="p-sh">Shares</label><input id="p-sh" type="number" step="any" min="0" placeholder="100"></div>
+        <div><label for="p-co">Avg cost / share (optional)</label><input id="p-co" type="number" step="any" min="0" placeholder="12.50"></div>
+        <button class="btn" type="submit">Add holding</button>
+        <div class="formmsg" id="p-msg" aria-live="polite"></div>
+      </form>
+    </div>
+    <div class="charts">
+      <div class="card cbox"><div class="t">Allocation by value</div><div class="cwrap"><canvas id="c-alloc"></canvas></div></div>
+      <div class="card cbox"><div class="t">Today’s move by position ($)</div><div class="cwrap"><canvas id="c-day"></canvas></div></div>
+      <div class="card cbox wide"><div class="t">Your current holdings over the past year vs the S&amp;P 500 (rebased to the same start)</div><div class="cwrap"><canvas id="c-hist"></canvas></div><div class="note" id="hist-note"></div></div>
+      <div class="card cbox wide"><div class="t">Risk check</div><ul class="reasons" id="risk-list"><li>Waiting for price history…</li></ul></div>
+    </div>
+  </section>
+
+  <!-- SIGNALS -->
+  <section class="view" id="v-signals">
+    <div class="head-row">
+      <div><h2 class="sec">Signals</h2>
+        <p class="lede">Computed automatically from each stock’s real one-year price history: 20/50-day moving-average crossovers, 14-day RSI and Bollinger bands. These describe what the chart is doing — they don’t forecast it.</p></div>
+      <div class="chips" id="chips" role="group" aria-label="Filter signals">
+        <button class="chip" data-f="all" aria-pressed="true">All</button>
+        <button class="chip" data-f="mine" aria-pressed="false">My holdings</button>
+        <button class="chip" data-f="watch" aria-pressed="false">Watchlist</button>
+      </div>
+    </div>
+    <div class="chips" id="range-chips" role="group" aria-label="Chart range" style="margin:0 0 14px">
+      <button class="chip" data-r="1m" aria-pressed="false">1M</button><button class="chip" data-r="3m" aria-pressed="false">3M</button><button class="chip" data-r="6m" aria-pressed="false">6M</button><button class="chip" data-r="1y" aria-pressed="true">1Y</button>
+    </div>
+    <div id="sig-list"></div>
+  </section>
+
+  <!-- IDEAS -->
+  <section class="view" id="v-ideas">
+    <div class="head-row"><div><h2 class="sec">Ideas</h2>
+      <p class="lede">A shared board for you and the friends you invite. Post a ticker as Watch, Buy or Sell with a short reason, and reply to each other. Everyone this app is shared with can read the board, and live prices show next to each post. Opinions between friends aren’t financial advice.</p></div></div>
+    <div class="card empty" id="ideas-off" hidden>The Ideas board needs the Claude-hosted version of Tickr and a signed-in account. It isn’t available in this standalone copy.</div>
+    <div id="ideas-compose">
+      <div class="card" style="margin-bottom:14px">
+        <form class="addbar" id="i-form" autocomplete="off" style="border-top:none;border-radius:10px">
+          <div><label for="i-tk">Ticker</label><input class="tk" id="i-tk" maxlength="10" placeholder="e.g. NVDA"></div>
+          <div><label for="i-tag">Idea</label><select id="i-tag"><option value="watch">Watch</option><option value="buy">Buy</option><option value="sell">Sell</option></select></div>
+          <div style="flex:1 1 240px"><label for="i-note">Why? (optional, 280 characters)</label><input id="i-note" maxlength="280" style="width:100%"></div>
+          <button class="btn" type="submit">Post</button>
+          <div class="formmsg" id="i-msg" aria-live="polite"></div>
+        </form>
+      </div>
+      <div id="i-list"></div>
+      <div class="head-row" style="margin-top:26px"><h2 class="sec">Price sharing</h2></div>
+      <div class="card" id="i-share"></div>
+    </div>
+  </section>
+
+  <!-- NEWS -->
+  <section class="view" id="v-news">
+    <div class="head-row"><div><h2 class="sec">News</h2>
+      <p class="lede">Recent headlines for your holdings and watchlist, refreshed about every ten minutes while the live feed runs. Links open the publisher’s site.</p></div></div>
+    <div class="card" id="news-list"></div>
+  </section>
+
+  <!-- ALERTS -->
+  <section class="view" id="v-alerts">
+    <div class="head-row"><div><h2 class="sec">Alerts</h2>
+      <p class="lede">Set price targets here. The desktop app checks them every time prices refresh and sends a notification; signal changes on your holdings and watchlist are tracked automatically. Everything is logged below so you can see what you missed.</p></div></div>
+    <div class="card">
+      <div class="scroll"><table>
+        <thead><tr><th>Ticker</th><th>Condition</th><th class="n">Now</th><th>Status</th><th></th></tr></thead>
+        <tbody id="a-body"></tbody>
+      </table></div>
+      <form class="addbar" id="a-form" autocomplete="off">
+        <div><label for="a-tk">Ticker</label><input class="tk" id="a-tk" maxlength="10" placeholder="e.g. GME"></div>
+        <div><label for="a-dir">When price</label><select id="a-dir"><option value="above">rises to or above</option><option value="below">falls to or below</option></select></div>
+        <div><label for="a-pr">Target price ($)</label><input id="a-pr" type="number" step="any" min="0" placeholder="25.00"></div>
+        <button class="btn" type="submit">Add alert</button>
+        <div class="formmsg" id="a-msg" aria-live="polite"></div>
+      </form>
+    </div>
+    <div class="head-row" style="margin-top:26px"><h2 class="sec">Recent activity</h2></div>
+    <div class="card"><ul class="events" id="a-events"></ul></div>
+    <div class="head-row" style="margin-top:26px"><h2 class="sec">Desktop extras</h2></div>
+    <div class="card" id="a-extras"></div>
+  </section>
+
+  <footer>
+    Quotes come from Yahoo Finance’s public chart data, fetched by this app on your own computer, and can be delayed up to about 15 minutes depending on the exchange. Signals are standard mechanical technical readings, not predictions, and nothing here is financial advice. Thinly traded and OTC tickers may return no data at all. For real decisions, confirm prices in your brokerage app and consider a licensed financial advisor.
+  </footer>
+</div>
+
+<script type="application/json" id="claude-artifacts-manifest">{"permissions":["full-access","notifications","menu-bar"]}</script>
+<script>
+(function(){
+"use strict";
+
+/* ============ helpers ============ */
+const $ = (s, r) => (r || document).querySelector(s);
+const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SYM_RE = /^[A-Z0-9.\-]{1,10}$/;
+const LS = 'ledger2:';
+function lsGet(k, f){ try { const r = localStorage.getItem(LS + k); return r ? JSON.parse(r) : f; } catch(e){ return f; } }
+function lsSet(k, v){ try { localStorage.setItem(LS + k, JSON.stringify(v)); } catch(e){} }
+function num(v){ const n = typeof v === 'number' ? v : parseFloat(v); return isFinite(n) ? n : null; }
+
+function fp(n){ if (n == null || !isFinite(n)) return '—'; const a = Math.abs(n); const d = a >= 1 ? 2 : a >= 0.01 ? 4 : 6; return n.toLocaleString(undefined,{minimumFractionDigits:d, maximumFractionDigits:d}); }
+function fm(n){ if (n == null || !isFinite(n)) return '—'; return (n < 0 ? '-' : '') + '$' + Math.abs(n).toLocaleString(undefined,{minimumFractionDigits:2, maximumFractionDigits:2}); }
+function fpc(n){ if (n == null || !isFinite(n)) return '—'; return (n >= 0 ? '+' : '') + n.toFixed(2) + '%'; }
+function fsh(n){ return n == null ? '—' : n.toLocaleString(undefined,{maximumFractionDigits:4}); }
+function cls(n){ return n == null ? 'mute' : n >= 0 ? 'pos' : 'neg'; }
+function ago(ms){ const s = Math.max(0, Math.round((Date.now() - ms) / 1000)); if (s < 60) return s + 's ago'; const m = Math.round(s / 60); if (m < 60) return m + ' min ago'; const h = Math.round(m / 60); return h < 48 ? h + ' h ago' : Math.round(h / 24) + ' d ago'; }
+function css(v){ return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+
+/* ============ state ============ */
+const DEFAULT_PORTFOLIO = [];
+const DEFAULT_WATCH = ['AAPL','MSFT','NVDA','TSLA','AMZN'];
+const INDICES = [ {k:'^GSPC', n:'S&P 500'}, {k:'^DJI', n:'Dow Jones'}, {k:'^IXIC', n:'Nasdaq Composite'} ];
+
+const S = {
+  portfolio: lsGet('portfolio', DEFAULT_PORTFOLIO),
+  watch: lsGet('watch', DEFAULT_WATCH),
+  manual: lsGet('manual', {}),
+  quotes: lsGet('quotes', {}),
+  at: lsGet('at', 0),
+  alerts: lsGet('alerts', []),
+  events: lsGet('events', []),
+  lastSig: lsGet('lastSig', {}),
+  news: lsGet('news', {}),
+  ideas: [], replies: [], requested: new Set(), sharedAt: 0,
+  shareReq: lsGet('shareReq', false), ideasSeen: lsGet('ideasSeen', 0), range: lsGet('range', '1y'),
+  tab: 'market',
+  filter: 'all'
+};
+const charts = {};
+const errors = {};
+const feed = { desktop: null, perm: null, install: null, on: false, busy: false, last: 0, timer: null, lastErr: '', mode: null, newsAt: 0 };
+let db = null, uid = null, userNS = null, HAS_CLAUDE = null;
+
+/* ============ sanitising remote/stored data ============ */
+function cleanPortfolio(a){
+  if (!Array.isArray(a)) return null;
+  const out = [];
+  a.forEach(h => { if (h && SYM_RE.test(String(h.t)) && num(h.s) != null) out.push({t:String(h.t), s:num(h.s), c:num(h.c)}); });
+  return out;
+}
+function cleanWatch(a){ return Array.isArray(a) ? a.map(String).filter(t => SYM_RE.test(t)) : null; }
+function cleanAlerts(a){
+  if (!Array.isArray(a)) return null;
+  return a.filter(x => x && SYM_RE.test(String(x.t)) && (x.dir === 'above' || x.dir === 'below') && num(x.p) != null)
+    .slice(0, 50).map(x => ({ id: String(x.id || Date.now().toString(36)).slice(0, 20), t: String(x.t), dir: x.dir, p: num(x.p), fired: num(x.fired) }));
+}
+function cleanEvents(a){ return Array.isArray(a) ? a.filter(x => x && num(x.ts) != null).slice(0, 40).map(x => ({ ts: num(x.ts), msg: String(x.msg || '').slice(0, 200) })) : null; }
+function cleanLastSig(o){ const out = {}; if (o && typeof o === 'object') Object.keys(o).forEach(k => { if (SYM_RE.test(k) && ['buy','sell','hold'].indexOf(o[k]) >= 0) out[k] = o[k]; }); return out; }
+function cleanQuote(q){
+  if (!q || !Array.isArray(q.c) || !Array.isArray(q.t) || q.c.length !== q.t.length) return null;
+  const p = num(q.p), pv = num(q.pv), ts = num(q.ts);
+  if (p == null || ts == null) return null;
+  return { p, pv: pv == null ? p : pv, n: String(q.n || '').slice(0, 80), ts, t: q.t.map(Number), c: q.c.map(Number) };
+}
+
+/* ============ persistence (local + private synced db) ============ */
+let saveTimer = null;
+function touch(){ S.at = Date.now(); lsSet('at', S.at); lsSet('portfolio', S.portfolio); lsSet('watch', S.watch); lsSet('manual', S.manual); lsSet('alerts', S.alerts); lsSet('events', S.events); lsSet('lastSig', S.lastSig); queuePush(); }
+function queuePush(){ if (!db) return; clearTimeout(saveTimer); saveTimer = setTimeout(pushState, 700); }
+function pushState(){
+  if (!db || !uid) return;
+  syncRequest();
+  try { db.doc('data/users/' + uid + '/portfolio').set({ portfolio: S.portfolio, watch: S.watch, manual: S.manual, alerts: S.alerts, events: S.events, lastSig: S.lastSig, at: S.at }).catch(()=>{}); } catch(e){}
+}
+function pushQuotes(){
+  if (!db || !uid) return;
+  try { db.doc('data/users/' + uid + '/quotes').set({ map: S.quotes, at: Date.now() }).catch(()=>{}); } catch(e){}
+}
+async function initDb(){
+  if (!HAS_CLAUDE) return;
+  try {
+    const user = await claude.use('user');
+    const d = await claude.use('db');
+    if (!user || !d) return;
+    uid = await user.id();
+    if (!uid) return;
+    db = d; userNS = user;
+    subscribeShared();
+    renderAll();
+    let firstState = true;
+    db.doc('data/users/' + uid + '/portfolio').onSnapshot(snap => {
+      if (snap.metadata && snap.metadata.hasPendingWrites) return;
+      const d0 = snap.exists ? snap.data() : null;
+      if (!d0) { if (firstState) pushState(); firstState = false; return; }
+      firstState = false;
+      const p = cleanPortfolio(d0.portfolio), w = cleanWatch(d0.watch), at = num(d0.at) || 0;
+      if (p && w && (at > S.at || S.at === 0)) {
+        S.portfolio = p; S.watch = w; S.manual = (d0.manual && typeof d0.manual === 'object') ? d0.manual : {}; S.at = at;
+        S.alerts = cleanAlerts(d0.alerts) || []; S.events = cleanEvents(d0.events) || []; S.lastSig = cleanLastSig(d0.lastSig);
+        lsSet('at', at); lsSet('portfolio', p); lsSet('watch', w); lsSet('manual', S.manual); lsSet('alerts', S.alerts); lsSet('events', S.events); lsSet('lastSig', S.lastSig);
+        renderAll(); refreshMissing();
+      } else if (at < S.at) { queuePush(); }
+    }, () => {});
+    db.doc('data/users/' + uid + '/quotes').onSnapshot(snap => {
+      if (snap.metadata && snap.metadata.hasPendingWrites) return;
+      const d0 = snap.exists ? snap.data() : null;
+      if (!d0 || !d0.map || typeof d0.map !== 'object') return;
+      let changed = false;
+      Object.keys(d0.map).forEach(sym => {
+        if (!/^\^?[A-Z0-9.\-]{1,10}$/.test(sym)) return;
+        const q = cleanQuote(d0.map[sym]);
+        if (q && (!S.quotes[sym] || q.ts > S.quotes[sym].ts)) { S.quotes[sym] = q; changed = true; }
+      });
+      if (changed) { lsSet('quotes', S.quotes); renderAll(); }
+    }, () => {});
+  } catch(e) { /* stay local */ }
+}
+
+/* ============ live feed (runs in the installed desktop app) ============ */
+async function yahooJson(path){
+  if (feed.mode === 'proxy') {
+    const r = await fetch('/api/yahoo?path=' + encodeURIComponent(path));
+    if (!r.ok) throw new Error('local server error ' + r.status);
+    return await r.text();
+  }
+  const r = await feed.desktop.childProcess.exec('curl -sS -m 15 -A "Mozilla/5.0" "https://query1.finance.yahoo.com' + path + '"', { timeout: 25000 });
+  if (r.code !== 0) throw new Error((r.stderr || 'network request failed').trim().slice(0, 140));
+  return r.stdout;
+}
+async function fetchQuote(sym){
+  const txt = await yahooJson('/v8/finance/chart/' + encodeURIComponent(sym) + '?range=1y&interval=1d');
+  let j;
+  try { j = JSON.parse(txt); } catch(e) { throw new Error('unexpected response (possibly rate-limited)'); }
+  const res = j && j.chart && j.chart.result && j.chart.result[0];
+  if (!res) { const d = j && j.chart && j.chart.error && j.chart.error.description; throw new Error(d || 'no data for ' + sym); }
+  const meta = res.meta || {}, ts = res.timestamp || [];
+  const cl = (res.indicators && res.indicators.quote && res.indicators.quote[0] && res.indicators.quote[0].close) || [];
+  const t = [], c = [];
+  for (let i = 0; i < ts.length; i++) if (cl[i] != null && isFinite(cl[i])) { t.push(ts[i]); c.push(+cl[i].toFixed(4)); }
+  if (!c.length) throw new Error('no price history for ' + sym);
+  const p = isFinite(meta.regularMarketPrice) ? meta.regularMarketPrice : c[c.length - 1];
+  const pv = c.length >= 2 ? c[c.length - 2] : p;
+  return { p: +p.toFixed(4), pv, n: String(meta.shortName || meta.longName || sym).slice(0, 80), ts: Date.now(), t, c };
+}
+function allSymbols(){
+  const s = new Set(INDICES.map(i => i.k));
+  S.portfolio.forEach(h => s.add(h.t)); S.watch.forEach(t => s.add(t)); S.alerts.forEach(a => s.add(a.t));
+  S.requested.forEach(t => s.add(t)); S.ideas.forEach(p => s.add(p.t));
+  return Array.from(s);
+}
+async function pool(items, n, fn){
+  let i = 0;
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (i < items.length) { const x = items[i++]; await fn(x); } }));
+}
+async function refreshSymbols(list){
+  if (!feed.on || !list.length) return;
+  feed.busy = true; setStatus();
+  let fails = [];
+  await pool(list, 3, async sym => {
+    try { S.quotes[sym] = await fetchQuote(sym); delete errors[sym]; }
+    catch(e) { errors[sym] = e.message || 'failed'; fails.push(sym + ': ' + errors[sym]); }
+  });
+  feed.busy = false; feed.last = Date.now();
+  feed.lastErr = fails.slice(0, 3).join(' · ') + (fails.length > 3 ? ' · +' + (fails.length - 3) + ' more' : '');
+  lsSet('quotes', S.quotes); pushQuotes(); pushShared(); evaluateAlerts(); renderAll(); updateTray(); refreshNews();
+}
+function refreshAll(){ return refreshSymbols(allSymbols()); }
+function refreshMissing(){ if (feed.on) refreshSymbols(allSymbols().filter(s => !S.quotes[s])); }
+function startFeed(){
+  if (feed.on) return;
+  feed.mode = feed.mode || 'desktop';
+  feed.on = true;
+  refreshAll();
+  feed.timer = setInterval(() => { if (document.visibilityState === 'visible') refreshAll(); }, 60000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && feed.on && Date.now() - feed.last > 45000) refreshAll(); });
+}
+async function initDesktop(){
+  if (!HAS_CLAUDE) { await probeProxy(); setStatus(); return; }
+  try {
+    const d = await claude.use('desktop');
+    feed.desktop = d;
+    if (d && d.childProcess && d.permissions) {
+      feed.perm = await d.permissions.state('full-access');
+      if (feed.perm === 'granted') startFeed();
+    } else if (d && d.install) {
+      feed.install = await d.install.state();
+    }
+  } catch(e) {}
+  setStatus();
+}
+
+/* ============ status pill + banner ============ */
+function newestQuoteTs(){ let m = 0; Object.keys(S.quotes).forEach(k => { if (S.quotes[k].ts > m) m = S.quotes[k].ts; }); return m; }
+function setStatus(){
+  renderMarketPill();
+  const pill = $('#pill'), txt = $('#pill-text'), banner = $('#banner'), rf = $('#refresh');
+  const newest = newestQuoteTs();
+  rf.hidden = !feed.on;
+  pill.className = 'pill';
+  if (feed.on) { pill.classList.add('live'); txt.textContent = feed.busy ? 'LIVE · updating…' : 'LIVE · ' + (feed.last ? 'updated ' + new Date(feed.last).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit'}) : 'connecting'); }
+  else if (newest) { pill.classList.add('synced'); txt.textContent = 'SYNCED · ' + ago(newest); }
+  else { txt.textContent = 'NO FEED'; }
+
+  let html = '', ok = false;
+  if (HAS_CLAUDE === false && !feed.on) {
+    html = '<div class="msg">Running standalone, so there’s no live feed yet. Start the bundled local server (<code>python3 server.py</code>) and open <code>http://localhost:8765</code> for live quotes, or type prices into the Price column on the Portfolio tab.</div>';
+  } else if (feed.on) {
+    ok = true;
+    html = '<div class="msg">Live feed running — every ticker refreshes about once a minute while this window is open. Prices can lag the exchange by up to ~15 minutes.' + (feed.lastErr ? '<div class="err">Couldn’t fetch: ' + esc(feed.lastErr) + '</div>' : '') + '</div>';
+  } else if (feed.desktop && feed.desktop.childProcess && feed.perm === 'prompt') {
+    html = '<div class="msg">Start the live feed. The app will ask once for permission to run a small command (<code>curl</code>) on this computer to download public quote data. It reads prices only — it never touches your files.</div><button class="btn" id="b-start">Start live feed</button>';
+  } else if (feed.desktop && feed.desktop.childProcess && feed.perm === 'denied') {
+    html = '<div class="msg">Live feed is blocked because permission was declined. You can change that in the app’s permissions.</div><button class="btn ghost" id="b-manage">Open permissions</button>';
+  } else if (feed.desktop && feed.desktop.childProcess) {
+    html = '<div class="msg">The live feed can’t start in this window (permission unavailable). Showing the last synced prices' + (newest ? ' from ' + esc(ago(newest)) : '') + '.</div>';
+  } else if (feed.install === 'available') {
+    html = '<div class="msg">Live quotes need the desktop app: web pages can’t reach market data on their own, but an installed Claude desktop app can. Install this page as an app to turn the feed on' + (newest ? '. Meanwhile you’re seeing prices last synced ' + esc(ago(newest)) : '') + '.</div><button class="btn" id="b-install">Install as desktop app</button>';
+  } else {
+    html = '<div class="msg">Live quotes run in the Claude desktop app (open this page from the artifact menu there and choose “Install as app”). ' + (newest ? 'Here you’re seeing the most recent prices it synced, ' + esc(ago(newest)) + '.' : 'Nothing has synced yet, so prices show as “—” until the desktop app runs once.') + '</div>';
+  }
+  banner.className = 'banner' + (ok ? ' ok' : '');
+  banner.innerHTML = html; banner.hidden = false;
+  const bs = $('#b-start'); if (bs) bs.onclick = async () => {
+    try { const r = await feed.desktop.permissions.request(['full-access']); feed.perm = r['full-access']; if (feed.perm === 'granted') startFeed(); } catch(e) { feed.lastErr = 'permission request failed'; }
+    setStatus();
+  };
+  const bm = $('#b-manage'); if (bm) bm.onclick = async () => { try { await feed.desktop.permissions.manage(); feed.perm = await feed.desktop.permissions.state('full-access'); if (feed.perm === 'granted') startFeed(); } catch(e){} setStatus(); };
+  const bi = $('#b-install'); if (bi) bi.onclick = async () => { try { await feed.desktop.install.request(); } catch(e){} };
+}
+
+/* ============ indicators ============ */
+function smaS(c, n){ const o = new Array(c.length).fill(null); let s = 0; for (let i = 0; i < c.length; i++) { s += c[i]; if (i >= n) s -= c[i - n]; if (i >= n - 1) o[i] = s / n; } return o; }
+function bollS(c, n, k){
+  const up = new Array(c.length).fill(null), lo = new Array(c.length).fill(null);
+  for (let i = n - 1; i < c.length; i++) {
+    let m = 0; for (let j = i - n + 1; j <= i; j++) m += c[j]; m /= n;
+    let v = 0; for (let j = i - n + 1; j <= i; j++) v += (c[j] - m) * (c[j] - m);
+    const sd = Math.sqrt(v / n); up[i] = m + k * sd; lo[i] = m - k * sd;
+  }
+  return { up, lo };
+}
+function rsiLast(c, n){
+  if (c.length < n + 1) return null;
+  let g = 0, l = 0;
+  for (let i = 1; i <= n; i++) { const d = c[i] - c[i - 1]; if (d >= 0) g += d; else l -= d; }
+  g /= n; l /= n;
+  for (let i = n + 1; i < c.length; i++) { const d = c[i] - c[i - 1]; g = (g * (n - 1) + (d > 0 ? d : 0)) / n; l = (l * (n - 1) + (d < 0 ? -d : 0)) / n; }
+  return l === 0 ? 100 : 100 - 100 / (1 + g / l);
+}
+function emaS(c, n){
+  const o = new Array(c.length).fill(null); if (c.length < n) return o;
+  const k = 2 / (n + 1); let e = 0; for (let i = 0; i < n; i++) e += c[i]; e /= n; o[n - 1] = e;
+  for (let i = n; i < c.length; i++) { e = c[i] * k + e * (1 - k); o[i] = e; }
+  return o;
+}
+function macdS(c){
+  const e12 = emaS(c, 12), e26 = emaS(c, 26);
+  const line = c.map((_, i) => e12[i] != null && e26[i] != null ? e12[i] - e26[i] : null);
+  const sig = new Array(c.length).fill(null), first = line.findIndex(x => x != null);
+  if (first >= 0) emaS(line.slice(first), 9).forEach((v, i) => { if (v != null) sig[first + i] = v; });
+  return { line, sig };
+}
+const aCache = {};
+function analyze(sym){
+  const q = S.quotes[sym];
+  if (!q || q.c.length < 20) return null;
+  const key = sym + ':' + q.ts; if (aCache[key]) return aCache[key];
+  const c = q.c, n = c.length, last = c[n - 1];
+  const s20 = smaS(c, 20), s50 = smaS(c, 50), bb = bollS(c, 20, 2), rsi = rsiLast(c, 14);
+  const crosses = [];
+  for (let i = 1; i < n; i++) {
+    if (s20[i] == null || s50[i] == null || s20[i - 1] == null || s50[i - 1] == null) continue;
+    if (s20[i - 1] <= s50[i - 1] && s20[i] > s50[i]) crosses.push({ i, type: 'golden' });
+    if (s20[i - 1] >= s50[i - 1] && s20[i] < s50[i]) crosses.push({ i, type: 'death' });
+  }
+  const hi = Math.max.apply(null, c), lo = Math.min.apply(null, c);
+  const pos52 = hi > lo ? (last - lo) / (hi - lo) : 0.5;
+  let score = 0; const reasons = [];
+  const e20 = s20[n - 1], e50 = s50[n - 1];
+  if (e20 != null && e50 != null) {
+    if (e20 > e50) { score += 1; reasons.push('20-day average is above the 50-day — an established uptrend.'); }
+    else { score -= 1; reasons.push('20-day average is below the 50-day — an established downtrend.'); }
+  } else reasons.push('Less than 50 days of history, so the 50-day average isn’t available yet.');
+  const lc = crosses.length ? crosses[crosses.length - 1] : null;
+  if (lc && n - 1 - lc.i <= 10) {
+    const d = n - 1 - lc.i;
+    if (lc.type === 'golden') { score += 2; reasons.push('Golden cross ' + (d === 0 ? 'today' : d + ' session' + (d === 1 ? '' : 's') + ' ago') + ' — the 20-day just crossed above the 50-day.'); }
+    else { score -= 2; reasons.push('Death cross ' + (d === 0 ? 'today' : d + ' session' + (d === 1 ? '' : 's') + ' ago') + ' — the 20-day just crossed below the 50-day.'); }
+  }
+  if (rsi != null) {
+    if (rsi <= 30) { score += 2; reasons.push('RSI is ' + rsi.toFixed(0) + ' — oversold, selling pressure may be exhausted.'); }
+    else if (rsi <= 40) { score += 1; reasons.push('RSI is ' + rsi.toFixed(0) + ' — leaning oversold.'); }
+    else if (rsi >= 70) { score -= 2; reasons.push('RSI is ' + rsi.toFixed(0) + ' — overbought, the run may be stretched.'); }
+    else if (rsi >= 60) { score -= 1; reasons.push('RSI is ' + rsi.toFixed(0) + ' — leaning overbought.'); }
+    else reasons.push('RSI is ' + rsi.toFixed(0) + ' — neutral momentum.');
+  }
+  const mc = macdS(c), ml = mc.line[n - 1], ms = mc.sig[n - 1];
+  if (ml != null && ms != null) {
+    if (ml > ms) { score += 1; reasons.push('MACD is above its signal line — momentum is rising.'); }
+    else { score -= 1; reasons.push('MACD is below its signal line — momentum is fading.'); }
+  }
+  const bu = bb.up[n - 1], bl = bb.lo[n - 1];
+  if (bu != null) {
+    if (last <= bl) { score += 1; reasons.push('Price is at or below the lower Bollinger band — statistically stretched to the downside.'); }
+    else if (last >= bu) { score -= 1; reasons.push('Price is at or above the upper Bollinger band — statistically stretched to the upside.'); }
+  }
+  if (pos52 >= 0.9) reasons.push('Trading near its 52-week high.'); else if (pos52 <= 0.1) reasons.push('Trading near its 52-week low.');
+  const sig = score >= 2 ? 'buy' : score <= -2 ? 'sell' : 'hold';
+  return (aCache[key] = { sig, score, reasons, s20, s50, bb, rsi, crosses, last, pos52, e20, e50, bu, bl, hi, lo });
+}
+const SIG_LABEL = { buy: 'Potential entry', sell: 'Potential exit', hold: 'Neutral', na: 'Needs more data' };
+
+/* ============ rendering ============ */
+function dayOf(sym){ const q = S.quotes[sym]; if (!q) return null; return { p: q.p, d: q.p - q.pv, pc: q.pv ? (q.p - q.pv) / q.pv * 100 : 0 }; }
+function spark(vals){
+  if (!vals || vals.length < 2) return '';
+  const w = 96, h = 28, mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals), r = (mx - mn) || 1;
+  const pts = vals.map((v, i) => (i / (vals.length - 1) * w).toFixed(1) + ',' + (h - 2 - ((v - mn) / r) * (h - 4)).toFixed(1)).join(' ');
+  const up = vals[vals.length - 1] >= vals[0];
+  return '<svg class="spark" style="color:var(' + (up ? '--pos' : '--neg') + ')" viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '" aria-hidden="true"><polyline points="' + pts + '" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+}
+function area(vals){
+  if (!vals || vals.length < 2) return '<svg viewBox="0 0 300 54" preserveAspectRatio="none" aria-hidden="true"></svg>';
+  const w = 300, h = 54, mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals), r = (mx - mn) || 1;
+  const pts = vals.map((v, i) => (i / (vals.length - 1) * w).toFixed(1) + ',' + (h - 3 - ((v - mn) / r) * (h - 8)).toFixed(1));
+  const up = vals[vals.length - 1] >= vals[0], col = up ? 'var(--pos)' : 'var(--neg)';
+  return '<svg viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" aria-hidden="true"><polygon points="0,' + h + ' ' + pts.join(' ') + ' ' + w + ',' + h + '" fill="' + col + '" opacity=".12"/><polyline points="' + pts.join(' ') + '" fill="none" stroke="' + col + '" stroke-width="1.6" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>';
+}
+function killChart(id){ if (charts[id]) { try { charts[id].destroy(); } catch(e){} delete charts[id]; } }
+
+function renderIndices(){
+  $('#idx-grid').innerHTML = INDICES.map(ix => {
+    const q = S.quotes[ix.k], d = dayOf(ix.k);
+    return '<div class="card idx"><div class="nm">' + esc(ix.n) + '</div>' +
+      '<div class="val">' + (q ? q.p.toLocaleString(undefined,{minimumFractionDigits:2, maximumFractionDigits:2}) : '—') + '</div>' +
+      '<div class="chg ' + cls(d && d.d) + '">' + (d ? (d.d >= 0 ? '+' : '') + d.d.toFixed(2) + ' (' + fpc(d.pc) + ')' : 'waiting for data') + '</div>' +
+      area(q ? q.c.slice(-120) : null) + '</div>';
+  }).join('');
+}
+function renderWatch(){
+  const body = $('#watch-body');
+  if (!S.watch.length) { body.innerHTML = '<tr><td colspan="6"><div class="empty">Your watchlist is empty — add a ticker below.</div></td></tr>'; return; }
+  body.innerHTML = S.watch.map(sym => {
+    const q = S.quotes[sym], d = dayOf(sym), a = analyze(sym);
+    const sig = a ? a.sig : 'na';
+    return '<tr><td><div class="sym">' + esc(sym) + '</div><div class="nm2">' + esc(q ? q.n : (errors[sym] ? 'no data: ' + errors[sym] : 'waiting for data')) + '</div></td>' +
+      '<td class="n">' + (q ? '$' + fp(q.p) : '—') + '</td>' +
+      '<td class="n ' + cls(d && d.pc) + '">' + (d ? fpc(d.pc) : '—') + '</td>' +
+      '<td>' + (q ? spark(q.c.slice(-120)) : '') + '</td>' +
+      '<td><span class="badge ' + sig + '">' + SIG_LABEL[sig] + '</span></td>' +
+      '<td class="n"><button class="xbtn" data-rm="' + esc(sym) + '" aria-label="Remove ' + esc(sym) + ' from watchlist">✕</button></td></tr>';
+  }).join('');
+}
+function priceFor(h){ const q = S.quotes[h.t]; if (q) return { p: q.p, live: true }; const m = num(S.manual[h.t]); return m != null ? { p: m, live: false } : { p: null, live: false }; }
+function renderPortfolio(){
+  const ae = document.activeElement;
+  if (ae && ae.closest && ae.closest('#p-body')) return;
+  let val = 0, dayD = 0, pl = 0, plBase = 0, unpriced = 0;
+  const rows = S.portfolio.map(h => {
+    const pr = priceFor(h), q = S.quotes[h.t], d = dayOf(h.t);
+    const v = pr.p != null ? pr.p * h.s : null;
+    if (v != null) val += v; else unpriced++;
+    if (d) dayD += d.d * h.s;
+    let g = null, gp = null;
+    if (v != null && h.c != null && h.c > 0) { g = (pr.p - h.c) * h.s; gp = (pr.p - h.c) / h.c * 100; pl += g; plBase += h.c * h.s; }
+    return { h, pr, q, d, v, g, gp };
+  });
+  $('#p-body').innerHTML = rows.length ? rows.map((r, i) =>
+    '<tr><td><div class="sym">' + esc(r.h.t) + '</div><div class="nm2">' + esc(r.q ? r.q.n : (errors[r.h.t] ? 'no data' : '')) + '</div></td>' +
+    '<td class="n"><input data-i="' + i + '" data-f="s" type="number" step="any" value="' + esc(r.h.s) + '" aria-label="Shares of ' + esc(r.h.t) + '"></td>' +
+    '<td class="n"><input data-i="' + i + '" data-f="c" type="number" step="any" placeholder="—" value="' + (r.h.c == null ? '' : esc(r.h.c)) + '" aria-label="Average cost of ' + esc(r.h.t) + '"></td>' +
+    '<td class="n">' + (r.pr.live ? '$' + fp(r.pr.p) : '<input data-i="' + i + '" data-f="m" type="number" step="any" placeholder="price" value="' + (r.pr.p == null ? '' : esc(r.pr.p)) + '" aria-label="Manual price for ' + esc(r.h.t) + '">') + '</td>' +
+    '<td class="n ' + cls(r.d && r.d.pc) + '">' + (r.d ? fpc(r.d.pc) : '—') + '</td>' +
+    '<td class="n">' + fm(r.v) + '</td>' +
+    '<td class="n ' + cls(r.g) + '">' + (r.g == null ? '—' : fm(r.g) + ' <span class="mute">(' + fpc(r.gp) + ')</span>') + '</td>' +
+    '<td class="n"><button class="xbtn" data-rm="' + i + '" aria-label="Remove ' + esc(r.h.t) + '">✕</button></td></tr>'
+  ).join('') : '<tr><td colspan="8"><div class="empty">No holdings yet — add one below.</div></td></tr>';
+
+  const dayBase = val - dayD;
+  $('#p-stats').innerHTML =
+    '<div class="card stat"><div class="l">Portfolio value</div><div class="v">' + fm(val) + '</div><div class="s">' + (unpriced ? unpriced + ' position' + (unpriced === 1 ? '' : 's') + ' without a price' : S.portfolio.length + ' positions') + '</div></div>' +
+    '<div class="card stat"><div class="l">Today</div><div class="v ' + cls(dayD) + '">' + fm(dayD) + '</div><div class="s">' + (dayBase > 0 ? fpc(dayD / dayBase * 100) : '—') + '</div></div>' +
+    '<div class="card stat"><div class="l">Total gain / loss</div><div class="v ' + cls(plBase ? pl : null) + '">' + (plBase ? fm(pl) : '—') + '</div><div class="s">' + (plBase ? fpc(pl / plBase * 100) + ' on positions with a cost' : 'add avg cost to see this') + '</div></div>';
+
+  drawPortfolioCharts(rows);
+  drawHistory();
+  renderRisk(rows, val);
+}
+function drawPortfolioCharts(rows){
+  if (typeof Chart === 'undefined') return;
+  const ink3 = css('--ink-3'), line = css('--line'), pos = css('--pos'), neg = css('--neg');
+  const priced = rows.filter(r => r.v != null && r.v > 0);
+  killChart('alloc');
+  const pal = ['#2BFFC0', '#4DA3FF', '#FFC94D', '#FF4D7A', '#B28BFF', '#5EE6E6', '#FF9B54', '#9BE564'];
+  try {
+    charts.alloc = new Chart($('#c-alloc'), { type: 'doughnut',
+      data: { labels: priced.map(r => r.h.t), datasets: [{ data: priced.map(r => r.v), backgroundColor: priced.map((_, i) => pal[i % pal.length]), borderWidth: 0 }] },
+      options: { responsive: true, maintainAspectRatio: false, cutout: '62%', plugins: { legend: { position: 'right', labels: { color: ink3, boxWidth: 10, font: { family: 'IBM Plex Mono', size: 11 } } } } } });
+  } catch(e){}
+  killChart('day');
+  const dr = rows.filter(r => r.d);
+  try {
+    charts.day = new Chart($('#c-day'), { type: 'bar',
+      data: { labels: dr.map(r => r.h.t), datasets: [{ data: dr.map(r => +(r.d.d * r.h.s).toFixed(2)), backgroundColor: dr.map(r => r.d.d >= 0 ? pos : neg), borderRadius: 3 }] },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+        scales: { x: { grid: { display: false }, ticks: { color: ink3, font: { family: 'IBM Plex Mono', size: 11 } } }, y: { grid: { color: line }, ticks: { color: ink3, font: { family: 'IBM Plex Mono', size: 10 } } } } } });
+  } catch(e){}
+}
+
+function renderSignals(){
+  const mine = new Set(S.portfolio.map(h => h.t));
+  let syms = Array.from(new Set(S.portfolio.map(h => h.t).concat(S.watch)));
+  if (S.filter === 'mine') syms = syms.filter(s => mine.has(s));
+  if (S.filter === 'watch') syms = syms.filter(s => S.watch.indexOf(s) >= 0);
+  const list = $('#sig-list');
+  Object.keys(charts).filter(k => k.indexOf('sig:') === 0).forEach(killChart);
+  if (!syms.length) { list.innerHTML = '<div class="card empty">Nothing to show for this filter yet.</div>'; return; }
+  const items = syms.map(s => ({ s, a: analyze(s) }));
+  items.sort((x, y) => (y.a ? y.a.score : -99) - (x.a ? x.a.score : -99));
+  list.innerHTML = items.map(({ s, a }) => {
+    const q = S.quotes[s], held = mine.has(s);
+    if (!a) {
+      return '<div class="card sig-card"><div class="sig-head"><div><div class="sym">' + esc(s) + (held ? '<span class="tag">held</span>' : '') + '</div><div class="nm2">' + esc(q ? 'Only ' + q.c.length + ' days of history — need about 20+' : (errors[s] ? 'No data: ' + errors[s] : 'Waiting for the first live sync')) + '</div></div><span class="badge na">' + SIG_LABEL.na + '</span></div></div>';
+    }
+    return '<div class="card sig-card" data-sym="' + esc(s) + '">' +
+      '<div class="sig-head"><div><div class="sym">' + esc(s) + (held ? '<span class="tag">held</span>' : '') + '</div><div class="nm2">' + esc(q.n) + ' · $' + fp(q.p) + '</div></div><span class="badge ' + a.sig + '">' + SIG_LABEL[a.sig] + '</span></div>' +
+      '<ul class="reasons">' + a.reasons.map(r => '<li>' + esc(r) + '</li>').join('') + '</ul>' +
+      '<div class="metrics">' +
+        '<div><div class="l">20-day avg</div><div class="v">' + (a.e20 != null ? fp(a.e20) : '—') + '</div></div>' +
+        '<div><div class="l">50-day avg</div><div class="v">' + (a.e50 != null ? fp(a.e50) : '—') + '</div></div>' +
+        '<div><div class="l">RSI (14)</div><div class="v">' + (a.rsi != null ? a.rsi.toFixed(1) : '—') + '</div></div>' +
+        '<div><div class="l">52-wk range</div><div class="v">' + fp(a.lo) + ' – ' + fp(a.hi) + '</div></div>' +
+        '<div><div class="l">Position in range</div><div class="v">' + Math.round(a.pos52 * 100) + '%</div></div>' +
+      '</div>' +
+      (a.bl != null ? '<div class="zones"><strong>Technical zones:</strong> pullbacks toward <strong>$' + fp(a.bl) + '</strong> (lower band) are where this stock has been statistically stretched down; strength toward <strong>$' + fp(a.bu) + '</strong> (upper band) is where it’s been stretched up. Markers on the chart show every past golden (▲) and death (▼) cross.</div>' : '') +
+      backtestHtml(s) +
+      '<div class="cwrap"><canvas id="sc-' + esc(s) + '"></canvas></div></div>';
+  }).join('');
+  items.forEach(({ s, a }) => { if (a) drawSignalChart(s, a); });
+}
+const RANGE_N = { '1m': 21, '3m': 63, '6m': 126, '1y': 400 };
+function drawSignalChart(sym, a){
+  if (typeof Chart === 'undefined') return;
+  const el = document.getElementById('sc-' + sym); if (!el) return;
+  const q = S.quotes[sym], ink = css('--ink'), ink3 = css('--ink-3'), line = css('--line'), pos = css('--pos'), neg = css('--neg'), warn = css('--warn');
+  const off = Math.max(0, q.c.length - (RANGE_N[S.range] || 400)), sl = arr => arr.slice(off);
+  const labels = sl(q.t.map(t => new Date(t * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })));
+  const gx = new Array(q.c.length).fill(null), dx = new Array(q.c.length).fill(null);
+  a.crosses.forEach(x => { if (x.type === 'golden') gx[x.i] = q.c[x.i]; else dx[x.i] = q.c[x.i]; });
+  const gS = sl(gx), dS = sl(dx);
+  const dash = { borderWidth: 1, borderDash: [4, 4], pointRadius: 0, tension: 0.15, fill: false };
+  try {
+    charts['sig:' + sym] = new Chart(el, { type: 'line',
+      data: { labels, datasets: [
+        { label: 'Price', data: sl(q.c), borderColor: ink, borderWidth: 1.6, pointRadius: 0, tension: 0.15 },
+        { label: '20-day', data: sl(a.s20), borderColor: pos, borderWidth: 1.4, pointRadius: 0, tension: 0.15 },
+        { label: '50-day', data: sl(a.s50), borderColor: warn, borderWidth: 1.4, pointRadius: 0, tension: 0.15 },
+        Object.assign({ label: 'Upper band', data: sl(a.bb.up), borderColor: ink3 }, dash),
+        Object.assign({ label: 'Lower band', data: sl(a.bb.lo), borderColor: ink3 }, dash),
+        { label: 'Golden cross', data: gS, showLine: false, pointStyle: 'triangle', pointRadius: gS.map(v => v == null ? 0 : 7), pointBackgroundColor: pos, pointBorderColor: pos },
+        { label: 'Death cross', data: dS, showLine: false, pointStyle: 'triangle', pointRotation: 180, pointRadius: dS.map(v => v == null ? 0 : 7), pointBackgroundColor: neg, pointBorderColor: neg }
+      ] },
+      options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { position: 'bottom', labels: { color: ink3, boxWidth: 10, font: { family: 'IBM Plex Mono', size: 10 } } } },
+        scales: { x: { grid: { display: false }, ticks: { color: ink3, maxTicksLimit: 7, font: { family: 'IBM Plex Mono', size: 10 } } },
+                  y: { grid: { color: line }, ticks: { color: ink3, font: { family: 'IBM Plex Mono', size: 10 } } } } } });
+  } catch(e){}
+}
+
+function renderAll(){
+  renderIndices(); renderWatch(); renderPortfolio(); if (S.tab === 'signals') renderSignals(); if (S.tab === 'alerts') renderAlerts(); if (S.tab === 'ideas') renderIdeas(); if (S.tab === 'news') renderNews(); updateBadges(); setStatus();
+}
+
+/* ============ backtest ============ */
+function rsiS(c, n){
+  const o = new Array(c.length).fill(null); if (c.length < n + 1) return o;
+  let g = 0, l = 0;
+  for (let i = 1; i <= n; i++) { const d = c[i] - c[i - 1]; if (d >= 0) g += d; else l -= d; }
+  g /= n; l /= n; o[n] = l === 0 ? 100 : 100 - 100 / (1 + g / l);
+  for (let i = n + 1; i < c.length; i++) { const d = c[i] - c[i - 1]; g = (g * (n - 1) + (d > 0 ? d : 0)) / n; l = (l * (n - 1) + (d < 0 ? -d : 0)) / n; o[i] = l === 0 ? 100 : 100 - 100 / (1 + g / l); }
+  return o;
+}
+const btCache = {};
+function backtest(sym){
+  const q = S.quotes[sym], a = analyze(sym); if (!q || !a) return null;
+  const key = sym + ':' + q.ts; if (btCache[key]) return btCache[key];
+  const c = q.c, H = 20, fwd = i => i + H < c.length ? (c[i + H] / c[i] - 1) * 100 : null;
+  const sets = { golden: [], death: [], oversold: [], overbought: [] };
+  a.crosses.forEach(x => { const r = fwd(x.i); if (r != null) sets[x.type].push(r); });
+  const r14 = rsiS(c, 14);
+  for (let i = 1; i < c.length; i++) {
+    if (r14[i] == null || r14[i - 1] == null) continue;
+    if (r14[i - 1] >= 30 && r14[i] < 30) { const r = fwd(i); if (r != null) sets.oversold.push(r); }
+    if (r14[i - 1] <= 70 && r14[i] > 70) { const r = fwd(i); if (r != null) sets.overbought.push(r); }
+  }
+  const all = []; for (let i = 0; i + H < c.length; i++) all.push(fwd(i));
+  const stat = (arr, up) => ({ n: arr.length, avg: arr.length ? arr.reduce((x, y) => x + y, 0) / arr.length : null, hit: arr.length ? arr.filter(r => up ? r > 0 : r < 0).length / arr.length * 100 : null });
+  return (btCache[key] = { H, base: stat(all, true), rows: [
+    ['Golden cross (bullish)', stat(sets.golden, true)], ['Death cross (bearish)', stat(sets.death, false)],
+    ['RSI fell below 30 (oversold)', stat(sets.oversold, true)], ['RSI rose above 70 (overbought)', stat(sets.overbought, false)] ] });
+}
+function backtestHtml(s){
+  const b = backtest(s); if (!b) return '';
+  const rows = b.rows.map(r => '<tr><td>' + esc(r[0]) + '</td><td class="n">' + r[1].n + '</td><td class="n ' + cls(r[1].avg) + '">' + (r[1].avg == null ? '—' : fpc(r[1].avg)) + '</td><td class="n">' + (r[1].hit == null ? '—' : Math.round(r[1].hit) + '%') + '</td></tr>').join('');
+  return '<div class="bt"><div class="l">How these signals played out on this stock over the past year (price ' + b.H + ' sessions later)</div><div class="scroll"><table><thead><tr><th>Signal</th><th class="n">Times</th><th class="n">Avg move after</th><th class="n">Went the implied way</th></tr></thead><tbody>' + rows +
+    '<tr><td class="mute">Any random day, for comparison</td><td class="n mute">' + b.base.n + '</td><td class="n mute">' + (b.base.avg == null ? '—' : fpc(b.base.avg)) + '</td><td class="n mute">' + (b.base.hit == null ? '—' : Math.round(b.base.hit) + '% up') + '</td></tr></tbody></table></div>' +
+    '<div class="mute" style="font-size:11px;margin-top:6px">With only about a year of data this is a handful of events at most — context, not proof. A bullish signal “worked” if the price was higher 20 sessions later; a bearish one, if lower.</div></div>';
+}
+
+/* ============ portfolio history + risk ============ */
+function dateKey(t){ return new Date(t * 1000).toISOString().slice(0, 10); }
+function drawHistory(){
+  if (typeof Chart === 'undefined') return;
+  killChart('hist');
+  const note = $('#hist-note'), spx = S.quotes['^GSPC'];
+  const used = S.portfolio.filter(h => S.quotes[h.t] && S.quotes[h.t].c.length >= 2 && h.s > 0);
+  if (!spx || !used.length) { note.textContent = 'Waiting for price history…'; return; }
+  const maps = {};
+  used.forEach(h => { const m = {}, q = S.quotes[h.t]; q.t.forEach((t, i) => { m[dateKey(t)] = q.c[i]; }); maps[h.t] = m; });
+  const last = {}, labels = [], port = [], idx = []; let v0 = null, s0 = null;
+  spx.t.forEach((t, i) => {
+    const d = dateKey(t);
+    used.forEach(h => { if (maps[h.t][d] != null) last[h.t] = maps[h.t][d]; });
+    if (!used.every(h => last[h.t] != null)) return;
+    const v = used.reduce((s, h) => s + last[h.t] * h.s, 0);
+    if (v0 == null) { v0 = v; s0 = spx.c[i]; }
+    labels.push(new Date(t * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }));
+    port.push(+v.toFixed(2)); idx.push(+(spx.c[i] / s0 * v0).toFixed(2));
+  });
+  const skipped = S.portfolio.filter(h => used.indexOf(h) < 0).map(h => h.t);
+  note.textContent = 'Assumes you held today’s share counts the whole time — it isn’t your real trade history.' + (skipped.length ? ' Left out (no price history): ' + skipped.join(', ') + '.' : '');
+  if (port.length < 2) return;
+  const ink = css('--ink'), ink3 = css('--ink-3'), line = css('--line'), pos = css('--pos');
+  try {
+    charts.hist = new Chart($('#c-hist'), { type: 'line',
+      data: { labels, datasets: [
+        { label: 'Your holdings', data: port, borderColor: pos, borderWidth: 1.8, pointRadius: 0, tension: 0.15 },
+        { label: 'S&P 500 (rebased)', data: idx, borderColor: ink3, borderWidth: 1.4, borderDash: [4, 4], pointRadius: 0, tension: 0.15 } ] },
+      options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { position: 'bottom', labels: { color: ink3, boxWidth: 10, font: { family: 'IBM Plex Mono', size: 10 } } } },
+        scales: { x: { grid: { display: false }, ticks: { color: ink3, maxTicksLimit: 7, font: { family: 'IBM Plex Mono', size: 10 } } },
+                  y: { grid: { color: line }, ticks: { color: ink3, font: { family: 'IBM Plex Mono', size: 10 } } } } } });
+  } catch(e){}
+}
+function volDD(c){
+  const r = []; for (let i = 1; i < c.length; i++) if (c[i] > 0 && c[i - 1] > 0) r.push(Math.log(c[i] / c[i - 1]));
+  if (r.length < 20) return null;
+  const m = r.reduce((a, b) => a + b, 0) / r.length, sd = Math.sqrt(r.reduce((a, b) => a + (b - m) * (b - m), 0) / r.length);
+  let pk = c[0], dd = 0; c.forEach(x => { if (x > pk) pk = x; if (pk > 0) dd = Math.min(dd, (x - pk) / pk * 100); });
+  return { vol: sd * Math.sqrt(252) * 100, dd };
+}
+function renderRisk(rows, val){
+  const ul = $('#risk-list'), flags = [];
+  const priced = rows.filter(r => r.v != null && r.v > 0).sort((a, b) => b.v - a.v);
+  if (val > 0 && priced.length > 1) { const pct = priced[0].v / val * 100; if (pct >= 40) flags.push(priced[0].h.t + ' is ' + pct.toFixed(0) + '% of your portfolio’s value, so one stock’s bad day moves the whole account.'); }
+  const spxm = S.quotes['^GSPC'] ? volDD(S.quotes['^GSPC'].c) : null;
+  let checked = 0, missing = [];
+  rows.forEach(r => {
+    const q = S.quotes[r.h.t], m = q && volDD(q.c);
+    if (!m) { missing.push(r.h.t); return; }
+    checked++;
+    if (m.vol >= 60) flags.push(r.h.t + ': about ' + m.vol.toFixed(0) + '% annualized volatility' + (spxm ? ' (the S&P 500 is about ' + spxm.vol.toFixed(0) + '%)' : '') + ' and a ' + Math.abs(m.dd).toFixed(0) + '% peak-to-trough drop over the past year. Big swings are normal for it, so size the position accordingly.');
+  });
+  if (!checked) { ul.innerHTML = '<li>Waiting for price history…</li>'; return; }
+  if (!flags.length) flags.push('No major flags — no single position dominates and none is unusually volatile.');
+  if (missing.length) flags.push('Not enough price data to check: ' + missing.join(', ') + '.');
+  ul.innerHTML = flags.map(f => '<li>' + esc(f) + '</li>').join('');
+}
+
+/* ============ alerts, notifications, menu bar ============ */
+function addEvent(msg, notifyToo){ S.events.unshift({ ts: Date.now(), msg: String(msg).slice(0, 200) }); S.events = S.events.slice(0, 40); if (notifyToo) notify(msg); }
+async function notify(body){
+  try { const d = feed.desktop; if (d && d.notification && d.permissions && (await d.permissions.state('notifications')) === 'granted') await d.notification.show({ body: String(body).slice(0, 300) }); } catch(e){}
+}
+function evaluateAlerts(){
+  if (!feed.on) return;
+  let changed = false;
+  S.alerts.forEach(a => {
+    if (a.fired) return;
+    const q = S.quotes[a.t]; if (!q) return;
+    if (a.dir === 'above' ? q.p >= a.p : q.p <= a.p) {
+      a.fired = Date.now(); changed = true;
+      addEvent(a.t + ' hit your alert: ' + (a.dir === 'above' ? 'rose to or above $' : 'fell to or below $') + fp(a.p) + ' (now $' + fp(q.p) + ').', true);
+    }
+  });
+  Array.from(new Set(S.portfolio.map(h => h.t).concat(S.watch))).forEach(s => {
+    const a = analyze(s); if (!a) return;
+    const prev = S.lastSig[s];
+    if (prev !== a.sig) {
+      if (prev) addEvent(s + ' signal changed: ' + SIG_LABEL[prev] + ' → ' + SIG_LABEL[a.sig] + '.', true);
+      S.lastSig[s] = a.sig; changed = true;
+    }
+  });
+  if (changed) touch();
+}
+function trayIcon(){
+  const c = document.createElement('canvas'); c.width = c.height = 36;
+  const x = c.getContext('2d'); x.strokeStyle = '#000'; x.lineWidth = 4; x.lineJoin = 'round'; x.lineCap = 'round';
+  x.beginPath(); x.moveTo(4, 28); x.lineTo(13, 17); x.lineTo(20, 23); x.lineTo(32, 8); x.stroke();
+  return c.toDataURL('image/png');
+}
+function portfolioTotals(){
+  let val = 0, dayD = 0;
+  S.portfolio.forEach(h => { const pr = priceFor(h); if (pr.p != null) val += pr.p * h.s; const d = dayOf(h.t); if (d) dayD += d.d * h.s; });
+  return { val, dayD, pct: val - dayD > 0 ? dayD / (val - dayD) * 100 : 0 };
+}
+async function updateTray(){
+  try {
+    const d = feed.desktop; if (!d || !d.tray || !d.permissions) return;
+    if ((await d.permissions.state('menu-bar')) !== 'granted') return;
+    const t = portfolioTotals(); if (!(t.val > 0)) return;
+    await d.tray.set({ icon: trayIcon(), title: (t.pct >= 0 ? '▲ ' : '▼ ') + Math.abs(t.pct).toFixed(2) + '%', toolTip: 'Portfolio ' + fm(t.val) + ' · today ' + fm(t.dayD) });
+  } catch(e){}
+}
+function renderAlerts(){
+  $('#a-body').innerHTML = S.alerts.length ? S.alerts.map(a => {
+    const q = S.quotes[a.t];
+    const st = a.fired ? '<span class="badge buy">Triggered ' + esc(new Date(a.fired).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })) + '</span>' : '<span class="badge hold">Watching</span>';
+    return '<tr><td><div class="sym">' + esc(a.t) + '</div></td><td>' + (a.dir === 'above' ? 'Rises to or above $' : 'Falls to or below $') + fp(a.p) + '</td><td class="n">' + (q ? '$' + fp(q.p) : '—') + '</td><td>' + st + '</td>' +
+      '<td class="n">' + (a.fired ? '<button class="xbtn" data-rearm="' + esc(a.id) + '" title="Re-arm" aria-label="Re-arm alert for ' + esc(a.t) + '">↺</button>' : '') + '<button class="xbtn" data-armrm="' + esc(a.id) + '" aria-label="Remove alert for ' + esc(a.t) + '">✕</button></td></tr>';
+  }).join('') : '<tr><td colspan="5"><div class="empty">No price alerts yet — add one below. Signal changes on your holdings and watchlist are tracked automatically.</div></td></tr>';
+  $('#a-events').innerHTML = S.events.length ? S.events.map(e => '<li><span class="when">' + esc(new Date(e.ts).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })) + '</span>' + esc(e.msg) + '</li>').join('') : '<li class="mute">Nothing yet. Alerts and signal changes show up here once the live feed is running.</li>';
+  renderExtras();
+}
+async function renderExtras(){
+  const el = $('#a-extras'), d = feed.desktop;
+  if (!d || !d.permissions || !d.childProcess) { el.innerHTML = '<div class="empty">Desktop notifications and the menu-bar ticker are available in the installed desktop app.</div>'; return; }
+  let st = {}; try { st = await d.permissions.state(); } catch(e){}
+  const row = (key, title, desc) => '<div class="xrow"><div><strong>' + title + '</strong><div class="mute" style="font-size:11.5px">' + desc + '</div></div>' +
+    (st[key] === 'granted' ? '<span class="badge buy">On</span>' : st[key] === 'prompt' ? '<button class="btn" data-perm="' + key + '">Enable</button>' : '<span class="badge na">' + (st[key] === 'denied' ? 'Declined' : 'Unavailable') + '</span>') + '</div>';
+  el.innerHTML = row('notifications', 'Desktop notifications', 'A pop-up when a price target is hit or a signal changes.') + row('menu-bar', 'Menu-bar ticker', 'Your portfolio’s day change, always visible in the menu bar or system tray.');
+}
+
+/* ============ CSV import / export ============ */
+function csvSplit(line){
+  const out = []; let cur = '', q = false;
+  for (const ch of line) { if (ch === '"') q = !q; else if (!q && (ch === ',' || ch === '\t' || ch === ';')) { out.push(cur.trim()); cur = ''; } else cur += ch; }
+  out.push(cur.trim()); return out;
+}
+function parseHoldings(text){
+  const lines = text.split(/\r?\n/).filter(l => l.trim()); if (!lines.length) return [];
+  const rows = lines.map(csvSplit), head = rows[0].map(s => s.toLowerCase());
+  const find = re => head.findIndex(x => re.test(x));
+  let it = find(/^(ticker|symbol|instrument)$/), is = find(/shares|quantity|qty/), ic = find(/(avg|average).*(cost|price)|cost.*share|cost basis/), start = 1;
+  if (it < 0 || is < 0) { it = 0; is = 1; ic = 2; start = num(String(rows[0][1] || '').replace(/[$,]/g, '')) != null ? 0 : 1; }
+  const out = [];
+  for (let i = start; i < rows.length; i++) {
+    const r = rows[i], t = cleanTicker(r[it]), sh = num(String(r[is] || '').replace(/[$,]/g, '')), co = ic >= 0 ? num(String(r[ic] || '').replace(/[$,]/g, '')) : null;
+    if (SYM_RE.test(t) && sh != null && sh > 0) out.push({ t, s: sh, c: co != null && co > 0 ? co : null });
+  }
+  return out;
+}
+function ioMsg(t){ const m = $('#io-msg'); m.textContent = t; setTimeout(() => { if (m.textContent === t) m.textContent = ''; }, 5000); }
+async function exportCsv(){
+  try {
+    const dl = HAS_CLAUDE ? await claude.use('downloads') : null; if (HAS_CLAUDE && !dl) { ioMsg('Downloads aren’t available in this view.'); return; }
+    const lines = ['ticker,shares,avg_cost,price,value'];
+    S.portfolio.forEach(h => { const pr = priceFor(h); lines.push([h.t, h.s, h.c == null ? '' : h.c, pr.p == null ? '' : pr.p, pr.p == null ? '' : +(pr.p * h.s).toFixed(2)].join(',')); });
+    await saveFile('tickr-portfolio.csv', lines.join('\n'), dl);
+    ioMsg('Exported.');
+  } catch(e) { ioMsg(e && e.code === 'declined' ? '' : 'Export didn’t go through.'); }
+}
+
+/* ============ market hours, proxy, news ============ */
+const uniq = a => Array.from(new Set(a));
+function marketState(){
+  try {
+    const parts = {}; new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', minute: 'numeric', hour12: false }).formatToParts(new Date()).forEach(p => { parts[p.type] = p.value; });
+    const mins = (+parts.hour % 24) * 60 + +parts.minute, wk = parts.weekday !== 'Sat' && parts.weekday !== 'Sun';
+    if (wk && mins >= 570 && mins < 960) return 'open';
+    if (wk && mins >= 240 && mins < 570) return 'pre';
+    if (wk && mins >= 960 && mins < 1200) return 'after';
+  } catch(e){}
+  return 'closed';
+}
+function renderMarketPill(){
+  const el = $('#mkt'), tx = $('#mkt-text'); if (!el) return;
+  const s = marketState();
+  el.className = 'pill' + (s === 'open' ? ' live' : s === 'closed' ? '' : ' synced');
+  tx.textContent = s === 'open' ? 'US MARKET OPEN' : s === 'pre' ? 'PRE-MARKET' : s === 'after' ? 'AFTER-HOURS' : 'MARKET CLOSED';
+}
+async function waitClaude(){
+  for (let i = 0; i < 20; i++) { if (window.claude && typeof window.claude.use === 'function') return true; await new Promise(r => setTimeout(r, 100)); }
+  return false;
+}
+async function probeProxy(){
+  try { const r = await fetch('/api/ping', { cache: 'no-store' }); if (r.ok) { feed.mode = 'proxy'; startFeed(); } } catch(e){}
+}
+async function saveFile(filename, text, dl){
+  if (dl) { await dl.save({ filename, data: text }); return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' })); a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+async function fetchNews(sym){
+  const j = JSON.parse(await yahooJson('/v1/finance/search?q=' + encodeURIComponent(sym) + '&quotesCount=0&newsCount=6'));
+  const arr = Array.isArray(j.news) ? j.news : [];
+  return arr.filter(n => n && typeof n.title === 'string' && typeof n.link === 'string' && n.link.indexOf('https://') === 0)
+    .slice(0, 6).map(n => ({ title: n.title.slice(0, 200), pub: String(n.publisher || '').slice(0, 60), link: n.link, ts: (+n.providerPublishTime || 0) * 1000 }));
+}
+async function refreshNews(force){
+  if (!feed.on || (!force && Date.now() - feed.newsAt < 600000)) return;
+  feed.newsAt = Date.now();
+  const syms = uniq(S.portfolio.map(h => h.t).concat(S.watch)).slice(0, 14);
+  await pool(syms, 2, async s => { try { S.news[s] = await fetchNews(s); } catch(e){} });
+  lsSet('news', S.news); if (S.tab === 'news') renderNews();
+}
+function renderNews(){
+  const el = $('#news-list'), seen = new Set(), items = [];
+  Object.keys(S.news).forEach(s => (S.news[s] || []).forEach(n => { if (n && typeof n.link === 'string' && n.link.indexOf('https://') === 0 && !seen.has(n.link)) { seen.add(n.link); items.push(Object.assign({ t: s }, n)); } }));
+  items.sort((a, b) => b.ts - a.ts);
+  if (!items.length) { el.innerHTML = '<div class="empty">' + (feed.on ? 'Loading headlines…' : 'Headlines load in the desktop app (or with the local server).') + '</div>'; return; }
+  el.innerHTML = items.slice(0, 40).map(n => '<a class="news-item" href="' + esc(n.link) + '" target="_blank" rel="noopener noreferrer"><div><span class="sym">' + esc(n.t) + '</span>' + esc(n.title) + '</div><div class="meta">' + esc(n.pub) + (n.ts ? ' · ' + esc(ago(n.ts)) : '') + '</div></a>').join('');
+}
+
+/* ============ ideas board + shared prices ============ */
+const TAG_LABEL = { watch: 'Watch', buy: 'Buy', sell: 'Sell' };
+const TAG_CLASS = { watch: 'hold', buy: 'buy', sell: 'sell' };
+let ideaDocs = {}, ideasReady = false, sharedOk = true;
+const seenKeys = new Set(), names = {};
+function nm(id){ return id === uid ? 'You' : (names[id] || 'A friend'); }
+function newId(){ return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+function packQuote(q){
+  return { p: q.p, pv: q.pv, n: q.n, ts: q.ts, d: q.t.map(t => Math.floor(t / 86400)), c: q.c.map(v => v >= 1 ? +v.toFixed(2) : +Number(v).toPrecision(4)) };
+}
+function unpackQuote(x){
+  if (!x || !Array.isArray(x.d) || !Array.isArray(x.c) || x.d.length !== x.c.length) return null;
+  return cleanQuote({ p: x.p, pv: x.pv, n: x.n, ts: x.ts, t: x.d.map(d => Number(d) * 86400 + 43200), c: x.c });
+}
+function pushShared(){
+  if (!db || !feed.on || !sharedOk) return;
+  const want = new Set(INDICES.map(i => i.k)); S.watch.forEach(t => want.add(t)); S.ideas.forEach(p => want.add(p.t)); S.requested.forEach(t => want.add(t));
+  const map = {}; let n = 0;
+  want.forEach(sym => { const q = S.quotes[sym]; if (q && n < 45) { map[sym] = packQuote(q); n++; } });
+  try { db.doc('shared/quotes').set({ map, at: Date.now(), v: 2 }).catch(() => { sharedOk = false; renderShare(); }); } catch(e){}
+}
+function syncRequest(){
+  if (!db || !uid) return;
+  try {
+    if (S.shareReq) db.doc('requests/' + uid).set({ symbols: uniq(S.portfolio.map(h => h.t).concat(S.watch)).slice(0, 30), at: Date.now() }).catch(() => {});
+    else db.doc('requests/' + uid).delete().catch(() => {});
+  } catch(e){}
+}
+function rebuildIdeas(){
+  const P = [], R = [];
+  Object.keys(ideaDocs).forEach(by => {
+    ideaDocs[by].posts.forEach(p => { if (p && typeof p.id === 'string' && p.id.length <= 24 && SYM_RE.test(String(p.t)) && TAG_LABEL[p.tag] && num(p.at) != null) P.push({ id: p.id, t: String(p.t), tag: p.tag, note: String(p.note || '').slice(0, 280), at: num(p.at), by }); });
+    ideaDocs[by].replies.forEach(r => { if (r && typeof r.id === 'string' && r.id.length <= 24 && typeof r.to === 'string' && r.to.length <= 80 && num(r.at) != null) R.push({ id: r.id, to: r.to, text: String(r.text || '').slice(0, 280), at: num(r.at), by }); });
+  });
+  P.sort((a, b) => b.at - a.at); S.ideas = P; S.replies = R;
+}
+async function resolveNames(ids){
+  if (!userNS) return;
+  const need = ids.filter(i => i && i !== uid && !(i in names)); if (!need.length) return;
+  try { const ps = await userNS.profiles(need); need.forEach(i => { names[i] = (ps[i] && ps[i].name) || ''; }); renderIdeas(); } catch(e) { need.forEach(i => { names[i] = ''; }); }
+}
+function subscribeShared(){
+  try {
+    db.doc('shared/quotes').onSnapshot(snap => {
+      if (snap.metadata && snap.metadata.hasPendingWrites) return;
+      const d0 = snap.exists ? snap.data() : null; if (!d0 || !d0.map || typeof d0.map !== 'object') return;
+      S.sharedAt = num(d0.at) || 0; let changed = false;
+      Object.keys(d0.map).forEach(sym => {
+        if (!/^\^?[A-Z0-9.\-]{1,10}$/.test(sym)) return;
+        const q = unpackQuote(d0.map[sym]);
+        if (q && (!S.quotes[sym] || q.ts > S.quotes[sym].ts)) { S.quotes[sym] = q; changed = true; }
+      });
+      if (changed) lsSet('quotes', S.quotes);
+      renderAll();
+    }, () => {});
+    db.collection('requests').onSnapshot(snap => {
+      const set = new Set();
+      snap.docs.forEach(d => { const x = d.data() || {}; (Array.isArray(x.symbols) ? x.symbols : []).forEach(s => { if (typeof s === 'string' && SYM_RE.test(s)) set.add(s); }); });
+      S.requested = set; refreshMissing();
+    }, () => {});
+    db.collection('ideas').onSnapshot(snap => {
+      const next = {};
+      snap.docs.forEach(d => { const x = d.data() || {}; next[d.id] = { posts: Array.isArray(x.posts) ? x.posts : [], replies: Array.isArray(x.replies) ? x.replies : [] }; });
+      ideaDocs = next; rebuildIdeas();
+      const fresh = [];
+      S.ideas.forEach(p => { const k = 'p:' + p.by + ':' + p.id; if (!seenKeys.has(k)) { seenKeys.add(k); if (ideasReady && p.by !== uid) fresh.push(() => nm(p.by) + ' posted ' + TAG_LABEL[p.tag] + ' ' + p.t + (p.note ? ': ' + p.note : '')); } });
+      S.replies.forEach(r => { const k = 'r:' + r.by + ':' + r.id; if (!seenKeys.has(k)) { seenKeys.add(k); if (ideasReady && r.by !== uid) fresh.push(() => nm(r.by) + ' replied: ' + r.text); } });
+      ideasReady = true;
+      resolveNames(uniq(S.ideas.map(p => p.by).concat(S.replies.map(r => r.by)))).then(() => fresh.slice(0, 3).forEach(f => notify(f())));
+      renderIdeas(); updateBadges(); if (S.tab === 'ideas') markSeen(); refreshMissing();
+    }, () => {});
+  } catch(e){}
+}
+function mutateMine(fn, msgEl){
+  if (!db || !uid) return;
+  const cur = JSON.parse(JSON.stringify(ideaDocs[uid] || { posts: [], replies: [] }));
+  fn(cur); cur.posts = cur.posts.slice(-60); cur.replies = cur.replies.slice(-120);
+  ideaDocs[uid] = cur; rebuildIdeas(); renderIdeas();
+  try {
+    db.doc('ideas/' + uid).set({ posts: cur.posts, replies: cur.replies, at: Date.now() }).catch(err => {
+      if (msgEl) msgEl.textContent = (err && err.code === 'not_granted') ? 'You need Contributor access to post. Ask the owner to change your sharing level.' : 'Couldn’t post — try again.';
+    });
+  } catch(e){}
+}
+function updateBadges(){
+  const b = $('#ideas-badge'); if (!b) return;
+  const n = S.ideas.filter(p => p.by !== uid && p.at > S.ideasSeen).length + S.replies.filter(r => r.by !== uid && r.at > S.ideasSeen).length;
+  b.hidden = !(n > 0 && S.tab !== 'ideas'); b.textContent = String(n);
+}
+function markSeen(){
+  S.ideasSeen = Math.max.apply(null, [S.ideasSeen, 0].concat(S.ideas.map(p => p.at), S.replies.map(r => r.at))); lsSet('ideasSeen', S.ideasSeen); updateBadges();
+}
+function renderShare(){
+  const el = $('#i-share'); if (!el) return;
+  if (!db) { el.innerHTML = '<div class="empty">Price sharing needs the Claude-hosted version.</div>'; return; }
+  const ts = S.sharedAt ? 'Shared prices last updated ' + esc(ago(S.sharedAt)) + '.' : 'No shared prices have been published yet.';
+  if (feed.on) el.innerHTML = '<div class="xrow"><div><strong>You’re the price host</strong><div class="mute" style="font-size:11.5px;max-width:64ch">Your live feed also publishes prices for your watchlist, the tickers on the board, and any tickers friends ask for, so friends see current prices without running a feed. Your holdings and share counts are never shared.' + (sharedOk ? '' : ' <span class="neg">Publishing failed — only the owner or an editor can publish shared prices.</span>') + '</div></div></div>';
+  else el.innerHTML = '<div class="xrow"><div><strong>Ask the host to price my tickers</strong><div class="mute" style="font-size:11.5px;max-width:64ch">Turns on a request that lists the tickers you hold or watch (not how many shares you own) so the host’s app fetches their prices for you. ' + ts + '</div></div><label><input type="checkbox" id="i-req"' + (S.shareReq ? ' checked' : '') + '> On</label></div>';
+}
+function renderIdeas(){
+  const off = $('#ideas-off'), comp = $('#ideas-compose');
+  off.hidden = !!db || HAS_CLAUDE === null; comp.hidden = !db;
+  if (!db) return;
+  const ae = document.activeElement; if (ae && ae.closest && ae.closest('#i-list')) return;
+  const list = $('#i-list');
+  if (!S.ideas.length) { list.innerHTML = '<div class="card empty">No ideas yet — post the first one above.</div>'; renderShare(); return; }
+  list.innerHTML = S.ideas.map(p => {
+    const key = p.by + ':' + p.id, q = S.quotes[p.t], d = dayOf(p.t), reps = S.replies.filter(r => r.to === key).sort((a, b) => a.at - b.at);
+    return '<div class="card idea"><div class="idea-head"><div><strong>' + esc(nm(p.by)) + '</strong> <span class="mute">· ' + esc(ago(p.at)) + '</span></div>' +
+      (p.by === uid ? '<button class="xbtn" data-act="delpost" data-id="' + esc(p.id) + '" aria-label="Delete your post about ' + esc(p.t) + '">✕</button>' : '') + '</div>' +
+      '<div class="idea-main"><span class="sym">' + esc(p.t) + '</span><span class="badge ' + TAG_CLASS[p.tag] + '">' + TAG_LABEL[p.tag] + '</span><span class="mute">' + (q ? '$' + fp(q.p) : '—') + '</span>' + (d ? '<span class="' + cls(d.pc) + '">' + fpc(d.pc) + '</span>' : '') + '</div>' +
+      (p.note ? '<div class="idea-note">' + esc(p.note) + '</div>' : '') +
+      '<div class="idea-actions">' + (S.watch.indexOf(p.t) < 0 ? '<button class="chip" data-act="watch" data-t="' + esc(p.t) + '">+ Add to my watchlist</button>' : '<span class="mute">On your watchlist</span>') + '</div>' +
+      (reps.length ? '<ul class="replies">' + reps.map(r => '<li><strong>' + esc(nm(r.by)) + '</strong> <span class="mute">' + esc(ago(r.at)) + '</span> ' + esc(r.text) + (r.by === uid ? ' <button class="xbtn" data-act="delreply" data-id="' + esc(r.id) + '" aria-label="Delete your reply">✕</button>' : '') + '</li>').join('') + '</ul>' : '') +
+      '<form class="rform" data-to="' + esc(key) + '"><input maxlength="280" placeholder="Reply…" aria-label="Reply to ' + esc(nm(p.by)) + '’s post about ' + esc(p.t) + '"><button class="btn ghost" type="submit">Reply</button></form></div>';
+  }).join('');
+  renderShare();
+}
+
+/* ============ interactions ============ */
+$$('.tabs button').forEach(b => b.addEventListener('click', () => {
+  S.tab = b.dataset.tab;
+  $$('.tabs button').forEach(x => x.setAttribute('aria-selected', String(x === b)));
+  $$('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + S.tab));
+  if (S.tab === 'signals') renderSignals();
+  if (S.tab === 'portfolio') renderPortfolio();
+  if (S.tab === 'alerts') renderAlerts();
+  if (S.tab === 'ideas') { renderIdeas(); markSeen(); }
+  if (S.tab === 'news') renderNews();
+  updateBadges();
+}));
+$$('#chips .chip').forEach(c => c.addEventListener('click', () => {
+  S.filter = c.dataset.f; $$('#chips .chip').forEach(x => x.setAttribute('aria-pressed', String(x === c))); renderSignals();
+}));
+function cleanTicker(v){ return String(v || '').trim().toUpperCase().replace(/^\$/, ''); }
+
+$('#watch-form').addEventListener('submit', e => {
+  e.preventDefault();
+  const t = cleanTicker($('#w-tk').value), msg = $('#w-msg');
+  if (!SYM_RE.test(t)) { msg.textContent = 'Enter a ticker like AAPL (letters, numbers, dot or dash).'; return; }
+  if (S.watch.indexOf(t) >= 0) { msg.textContent = t + ' is already on your watchlist.'; return; }
+  msg.textContent = ''; S.watch.push(t); $('#w-tk').value = ''; touch(); renderAll(); refreshSymbols([t]);
+});
+$('#watch-body').addEventListener('click', e => {
+  const b = e.target.closest('[data-rm]'); if (!b) return;
+  S.watch = S.watch.filter(t => t !== b.dataset.rm); touch(); renderAll();
+});
+$('#p-form').addEventListener('submit', e => {
+  e.preventDefault();
+  const t = cleanTicker($('#p-tk').value), sh = num($('#p-sh').value), co = num($('#p-co').value), msg = $('#p-msg');
+  if (!SYM_RE.test(t)) { msg.textContent = 'Enter a valid ticker.'; return; }
+  if (sh == null || sh <= 0) { msg.textContent = 'Enter how many shares you hold.'; return; }
+  msg.textContent = '';
+  const ex = S.portfolio.find(h => h.t === t);
+  if (ex) { ex.s = sh; if (co != null) ex.c = co; } else S.portfolio.push({ t, s: sh, c: co });
+  $('#p-tk').value = ''; $('#p-sh').value = ''; $('#p-co').value = '';
+  touch(); renderAll(); refreshSymbols([t]);
+});
+$('#p-body').addEventListener('change', e => {
+  const inp = e.target.closest('input[data-i]'); if (!inp) return;
+  const i = +inp.dataset.i, h = S.portfolio[i]; if (!h) return;
+  const v = num(inp.value);
+  if (inp.dataset.f === 's') { if (v != null && v >= 0) h.s = v; }
+  else if (inp.dataset.f === 'c') { h.c = (v != null && v > 0) ? v : null; }
+  else if (inp.dataset.f === 'm') { if (v != null && v >= 0) S.manual[h.t] = v; else delete S.manual[h.t]; }
+  touch(); inp.blur(); renderAll();
+});
+$('#p-body').addEventListener('click', e => {
+  const b = e.target.closest('[data-rm]'); if (!b) return;
+  S.portfolio.splice(+b.dataset.rm, 1); touch(); renderAll();
+});
+$('#a-form').addEventListener('submit', e => {
+  e.preventDefault();
+  const t = cleanTicker($('#a-tk').value), p = num($('#a-pr').value), msg = $('#a-msg');
+  if (!SYM_RE.test(t)) { msg.textContent = 'Enter a valid ticker.'; return; }
+  if (p == null || p <= 0) { msg.textContent = 'Enter a target price above zero.'; return; }
+  msg.textContent = '';
+  S.alerts.push({ id: Date.now().toString(36), t, dir: $('#a-dir').value === 'below' ? 'below' : 'above', p, fired: null });
+  $('#a-tk').value = ''; $('#a-pr').value = '';
+  touch(); renderAll(); refreshSymbols([t]);
+});
+$('#a-body').addEventListener('click', e => {
+  const rm = e.target.closest('[data-armrm]'), re = e.target.closest('[data-rearm]');
+  if (rm) S.alerts = S.alerts.filter(a => a.id !== rm.dataset.armrm);
+  else if (re) { const a = S.alerts.find(x => x.id === re.dataset.rearm); if (a) a.fired = null; }
+  else return;
+  touch(); renderAll();
+});
+$('#a-extras').addEventListener('click', async e => {
+  const b = e.target.closest('[data-perm]'); if (!b || !feed.desktop) return;
+  try { await feed.desktop.permissions.request([b.dataset.perm]); } catch(err){}
+  if (b.dataset.perm === 'notifications') notify('Notifications are on. You’ll see alerts here.');
+  if (b.dataset.perm === 'menu-bar') updateTray();
+  renderExtras();
+});
+$('#p-export').addEventListener('click', exportCsv);
+$('#p-import-btn').addEventListener('click', () => $('#p-import').click());
+$('#p-import').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0]; if (!f) return;
+  try {
+    const rows = parseHoldings(await f.text());
+    if (!rows.length) { ioMsg('No holdings found — expected columns like ticker, shares, avg cost.'); return; }
+    rows.forEach(r => { const ex = S.portfolio.find(h => h.t === r.t); if (ex) { ex.s = r.s; if (r.c != null) ex.c = r.c; } else S.portfolio.push(r); });
+    touch(); renderAll(); refreshSymbols(rows.map(r => r.t)); ioMsg('Imported ' + rows.length + ' holding' + (rows.length === 1 ? '' : 's') + '.');
+  } catch(err) { ioMsg('Couldn’t read that file.'); }
+  e.target.value = '';
+});
+$('#i-form').addEventListener('submit', e => {
+  e.preventDefault();
+  const t = cleanTicker($('#i-tk').value), tag = $('#i-tag').value, note = $('#i-note').value.trim().slice(0, 280), msg = $('#i-msg');
+  if (!db || !uid) { msg.textContent = 'Sign in to the Claude-hosted version to post.'; return; }
+  if (!SYM_RE.test(t) || !TAG_LABEL[tag]) { msg.textContent = 'Enter a ticker like NVDA.'; return; }
+  msg.textContent = '';
+  mutateMine(m => { m.posts.push({ id: newId(), t, tag, note, at: Date.now() }); }, msg);
+  $('#i-tk').value = ''; $('#i-note').value = ''; refreshSymbols([t]);
+});
+$('#i-list').addEventListener('submit', e => {
+  const f = e.target.closest('form[data-to]'); if (!f) return; e.preventDefault();
+  const inp = f.querySelector('input'), text = inp.value.trim().slice(0, 280); if (!text) return;
+  const to = f.dataset.to; inp.value = ''; inp.blur();
+  mutateMine(m => { m.replies.push({ id: newId(), to, text, at: Date.now() }); });
+});
+$('#i-list').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  if (b.dataset.act === 'watch') { const t = b.dataset.t; if (SYM_RE.test(t) && S.watch.indexOf(t) < 0) { S.watch.push(t); touch(); renderAll(); refreshSymbols([t]); } }
+  else if (b.dataset.act === 'delpost') mutateMine(m => { m.posts = m.posts.filter(p => p.id !== b.dataset.id); });
+  else if (b.dataset.act === 'delreply') mutateMine(m => { m.replies = m.replies.filter(r => r.id !== b.dataset.id); });
+});
+$('#i-share').addEventListener('change', e => {
+  if (e.target.id !== 'i-req') return;
+  S.shareReq = !!e.target.checked; lsSet('shareReq', S.shareReq); syncRequest();
+});
+$$('#range-chips .chip').forEach(c => { c.setAttribute('aria-pressed', String(c.dataset.r === S.range)); c.addEventListener('click', () => {
+  S.range = c.dataset.r; lsSet('range', S.range); $$('#range-chips .chip').forEach(x => x.setAttribute('aria-pressed', String(x === c))); renderSignals();
+}); });
+$('#refresh').addEventListener('click', () => { refreshAll(); refreshNews(true); });
+$('#theme').addEventListener('click', () => {
+  const cur = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-theme', cur); lsSet('theme', cur); renderAll();
+});
+(function(){ const t = lsGet('theme', 'dark'); if (t === 'light') document.documentElement.setAttribute('data-theme', 'light'); })();
+setInterval(setStatus, 30000);
+
+/* ============ boot ============ */
+renderAll();
+waitClaude().then(ok => { HAS_CLAUDE = ok; initDesktop(); initDb(); renderAll(); });
+})();
+</script>
+</body>
+</html>
